@@ -158,10 +158,15 @@ fn control_no_data(
     Ok(())
 }
 
-/// Runs a host-to-device control transfer that carries data — SETUP,
-/// DATA OUT, then a zero-length IN status stage — sending `data` in the
-/// data stage, each stage retried on NAK. The mirror of [`control_in`]
-/// for the OUT direction (e.g. a vendor register write).
+/// Runs a host-to-device control transfer — SETUP, DATA OUT, then a
+/// zero-length IN status stage — sending `data` in the data stage, each
+/// stage retried on NAK. The mirror of [`control_in`] for the OUT
+/// direction (e.g. a vendor register write).
+///
+/// An empty `data` is a no-data request (`wLength = 0`), and has no data
+/// stage at all (USB 2.0 §9.3.5): SETUP goes straight to STATUS. Sending
+/// a zero-length DATA OUT there instead is a protocol error that some
+/// devices tolerate and others STALL, which is why it is not done.
 fn control_out(
     channel: &mut Channel,
     timer: &Timer,
@@ -171,7 +176,9 @@ fn control_out(
 ) -> Result<(), TransferError> {
     let setup = setup.to_bytes();
     retry_on_nak(|| channel.control_setup(endpoint, &setup, timer))?;
-    retry_on_nak(|| channel.control_data_out(endpoint, data, timer))?;
+    if !data.is_empty() {
+        retry_on_nak(|| channel.control_data_out(endpoint, data, timer))?;
+    }
     retry_on_nak(|| channel.control_status_in(endpoint, timer))?;
     Ok(())
 }
@@ -211,7 +218,8 @@ async fn control_in_async(
     Ok(received)
 }
 
-/// The async twin of [`control_out`], stage for stage.
+/// The async twin of [`control_out`], stage for stage — including
+/// skipping the data stage when `data` is empty.
 #[cfg(feature = "async")]
 async fn control_out_async(
     channel: &mut Channel<'_>,
@@ -222,8 +230,10 @@ async fn control_out_async(
 ) -> Result<(), TransferError> {
     let setup = setup.to_bytes();
     retry_on_nak_async(async || channel.control_setup_async(endpoint, &setup, timer).await).await?;
-    retry_on_nak_async(async || channel.control_data_out_async(endpoint, data, timer).await)
-        .await?;
+    if !data.is_empty() {
+        retry_on_nak_async(async || channel.control_data_out_async(endpoint, data, timer).await)
+            .await?;
+    }
     retry_on_nak_async(async || channel.control_status_in_async(endpoint, timer).await).await?;
     Ok(())
 }
@@ -633,6 +643,108 @@ pub async fn vendor_out_async(
     // bmRequestType=0x40: host-to-device, vendor, recipient=device.
     let setup = Setup {
         request_type: 0x40,
+        request,
+        value,
+        index,
+        length: data.len() as u16,
+    };
+    control_out_async(channel, timer, device, setup, data).await
+}
+
+/// Runs a class-specific control-IN transfer addressed to an interface
+/// of `device` (`bmRequestType = 0xA1`: device-to-host, class, recipient
+/// interface), issuing `request` with `value`/`index` and reading its
+/// data stage into `buf`. Returns the number of bytes read.
+///
+/// `index` carries the interface number for most class requests. The
+/// specific requests a class defines are the class driver's business —
+/// this is the transport for, say, CDC's `GET_LINE_CODING` (`0x21`),
+/// which USB-serial bridges like the PL2303 implement too.
+pub fn class_in(
+    channel: &mut Channel,
+    timer: &Timer,
+    device: ControlEndpoint,
+    request: u8,
+    value: u16,
+    index: u16,
+    buf: &mut [u8],
+) -> Result<usize, TransferError> {
+    let setup = Setup {
+        request_type: 0xA1,
+        request,
+        value,
+        index,
+        length: buf.len() as u16,
+    };
+    control_in(channel, timer, device, setup, buf)
+}
+
+/// Runs a class-specific control-OUT transfer addressed to an interface
+/// of `device` (`bmRequestType = 0x21`: host-to-device, class, recipient
+/// interface), issuing `request` with `value`/`index` and sending `data`
+/// as its data stage — or, with `data` empty, as a no-data request.
+///
+/// The transport for CDC's `SET_LINE_CODING` (`0x20`, seven bytes of
+/// data) and `SET_CONTROL_LINE_STATE` (`0x22`, no data), among others.
+pub fn class_out(
+    channel: &mut Channel,
+    timer: &Timer,
+    device: ControlEndpoint,
+    request: u8,
+    value: u16,
+    index: u16,
+    data: &[u8],
+) -> Result<(), TransferError> {
+    let setup = Setup {
+        request_type: 0x21,
+        request,
+        value,
+        index,
+        length: data.len() as u16,
+    };
+    control_out(channel, timer, device, setup, data)
+}
+
+/// The async twin of [`class_in`].
+///
+/// Available only with the `async` feature enabled.
+#[cfg(feature = "async")]
+#[cfg_attr(docsrs, doc(cfg(feature = "async")))]
+pub async fn class_in_async(
+    channel: &mut Channel<'_>,
+    timer: &Timer,
+    device: ControlEndpoint,
+    request: u8,
+    value: u16,
+    index: u16,
+    buf: &mut [u8],
+) -> Result<usize, TransferError> {
+    let setup = Setup {
+        request_type: 0xA1,
+        request,
+        value,
+        index,
+        length: buf.len() as u16,
+    };
+    control_in_async(channel, timer, device, setup, buf).await
+}
+
+/// The async twin of [`class_out`].
+///
+/// Available only with the `async` feature enabled.
+#[cfg(feature = "async")]
+#[cfg_attr(docsrs, doc(cfg(feature = "async")))]
+pub async fn class_out_async(
+    channel: &mut Channel<'_>,
+    timer: &Timer,
+    device: ControlEndpoint,
+    request: u8,
+    value: u16,
+    index: u16,
+    data: &[u8],
+) -> Result<(), TransferError> {
+    let setup = Setup {
+        request_type: 0x21,
         request,
         value,
         index,
