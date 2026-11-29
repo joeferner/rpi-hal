@@ -92,6 +92,12 @@ use rpi_hal::wifi::Wifi;
 
 use crate::logln;
 
+/// The callback [`Hardware::other_usb`] takes: each device the Ethernet walk
+/// brings up that is not the Ethernet chip, with the walk's channel and
+/// timer to configure it with.
+#[cfg(feature = "ethernet")]
+pub type OtherUsb<'a> = &'a mut dyn FnMut(&mut Channel, &Timer, rpi_hal::usb::Device);
+
 /// One kind of network interface a board is willing to use.
 ///
 /// Every variant exists in every build, whichever interface features are
@@ -206,6 +212,10 @@ pub struct Hardware<'a> {
     #[cfg(feature = "ethernet")]
     usb: Option<&'a Dwc2Host>,
 
+    /// Handed every other device the Ethernet walk brings up.
+    #[cfg(feature = "ethernet")]
+    other_usb: Option<OtherUsb<'a>>,
+
     /// How the board brings its radio up, called at most once.
     #[cfg(feature = "wifi")]
     wifi: Option<&'a mut dyn FnMut() -> Option<Wifi>>,
@@ -217,6 +227,8 @@ impl<'a> Hardware<'a> {
         Self {
             #[cfg(feature = "ethernet")]
             usb: None,
+            #[cfg(feature = "ethernet")]
+            other_usb: None,
             #[cfg(feature = "wifi")]
             wifi: None,
         }
@@ -230,6 +242,44 @@ impl<'a> Hardware<'a> {
     #[cfg(feature = "ethernet")]
     pub fn usb(mut self, dwc2: &'a Dwc2Host) -> Self {
         self.usb = Some(dwc2);
+        self
+    }
+
+    /// Offers every *other* device on the USB bus to `claim`, as the
+    /// Ethernet walk brings it up — a USB-serial adapter, a keyboard,
+    /// anything that shares the bus with the Ethernet chip.
+    ///
+    /// # Why the walk has to do this
+    ///
+    /// The Ethernet chip and the board's USB ports are the same bus: on a
+    /// Pi 2B/3B the LAN9514 is a hub whose port 1 is the Ethernet function
+    /// and whose ports 2–5 are the jacks. Bringing a device up needs the
+    /// next free address and the hub topology its split target comes
+    /// from, and the walk owns both. Once it returns, they are gone; a
+    /// second walk would start again from the root port, and resetting
+    /// that resets the chip the network is about to run on. So a board
+    /// that wants anything else on the bus has to be handed it here, or
+    /// not at all.
+    ///
+    /// # What changes when this is set
+    ///
+    /// The walk finishes. Without it, the walk stops at the Ethernet chip
+    /// (port 1 on a LAN9514, so before the jacks); with it, every port is
+    /// visited and every device that is not the chip is passed to `claim`
+    /// with the walk's own channel. `claim` is free to configure the
+    /// device then and there — `SET_CONFIGURATION`, a vendor init sequence
+    /// — using that channel's blocking transfers; interrupts are not on
+    /// yet. It should keep what it needs (the [`Device`] is `Copy`) and
+    /// return quickly, because the Ethernet deadline is still running.
+    ///
+    /// Only devices present during the walk are offered. Nothing here
+    /// polls the bus afterwards, so a device plugged in later is not seen
+    /// until the next boot.
+    ///
+    /// [`Device`]: rpi_hal::usb::Device
+    #[cfg(feature = "ethernet")]
+    pub fn other_usb(mut self, claim: OtherUsb<'a>) -> Self {
+        self.other_usb = Some(claim);
         self
     }
 
@@ -476,11 +526,11 @@ fn discover_ethernet(
     // `Bus` rather than a one-shot walk, and it has to be: a 3B+'s LAN7800
     // sits behind two cascaded hubs and attaches seconds after power-on,
     // so a single pass finishes before it exists.
+    let mut other_usb = hardware.other_usb.take();
     let mut bus = Bus::new(dwc2);
     let mut found = None;
     if let Err(e) = bus.enumerate(timer, |channel, timer, event| {
-        found = claim(channel, timer, event, mac);
-        stop_when(&found)
+        offer(channel, timer, event, mac, &mut found, &mut other_usb)
     }) {
         logln!("net: enumeration failed: {e:?}");
         return None;
@@ -498,8 +548,7 @@ fn discover_ethernet(
         timer.delay_ms(POLL_INTERVAL_MS);
         waited_ms += POLL_INTERVAL_MS;
         if let Err(e) = bus.poll(timer, |channel, timer, event| {
-            found = claim(channel, timer, event, mac);
-            stop_when(&found)
+            offer(channel, timer, event, mac, &mut found, &mut other_usb)
         }) {
             logln!("net: bus poll failed: {e:?}");
         }
@@ -597,9 +646,28 @@ fn probe_link<E: Ethernet>(
 const POLL_INTERVAL_MS: u32 = 250;
 
 /// Stops a bus walk once something has been claimed.
+/// One event of the walk: the Ethernet chip if it is that and none has been
+/// found yet, otherwise the board's [`Hardware::other_usb`] if it has one.
+///
+/// Stops the walk at the chip only when there is nobody to hand the rest of
+/// the bus to — see [`Hardware::other_usb`] for why it must otherwise go on.
 #[cfg(feature = "ethernet")]
-fn stop_when(found: &Option<Interface>) -> ControlFlow<()> {
-    if found.is_some() {
+fn offer(
+    channel: &mut Channel,
+    timer: &Timer,
+    event: Event,
+    mac: [u8; 6],
+    found: &mut Option<Interface>,
+    other_usb: &mut Option<OtherUsb<'_>>,
+) -> ControlFlow<()> {
+    let claimed = found.is_none() && {
+        *found = claim(channel, timer, event, mac);
+        found.is_some()
+    };
+    if !claimed && let (Event::Attached(device), Some(other)) = (event, other_usb.as_mut()) {
+        other(channel, timer, device);
+    }
+    if found.is_some() && other_usb.is_none() {
         ControlFlow::Break(())
     } else {
         ControlFlow::Continue(())

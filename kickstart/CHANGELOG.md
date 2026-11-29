@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`net::Hardware::other_usb`** hands every device on the USB bus that is
+  not the Ethernet chip to the board, during the Ethernet walk. The walk
+  owns the address allocator and hub topology a device needs to be brought
+  up, and resetting the root port for a second walk would reset the
+  Ethernet chip, so this is the only way a board running on Ethernet can
+  also use a USB device such as a serial adapter. With it set, the walk
+  visits every port instead of stopping at the chip.
+
 ### Changed
 
 - **`tls::TlsStream` is generic over its transport.** `TlsStream<'s>`,
