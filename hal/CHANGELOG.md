@@ -4,6 +4,19 @@ Notable changes to `rpi-hal`, in the format of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This crate
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Mailbox property calls no longer fail at random with
+  `RequestFailed`.** The request buffers were 16-byte aligned on the stack,
+  so they shared cache lines with neighbouring locals; a write to one of
+  those while the firmware was answering could dirty the line, and evicting
+  it after the response landed wrote the stale request back over the
+  response. Every firmware buffer is now 64-byte aligned, and so occupies
+  whole cache lines. Seen as `Sd::init` / `Sdhost::init` failing with
+  `PowerOnFailed` on some boots and builds and not others.
+
 ## [0.11.0] - 2026-11-02
 
 ### Added
