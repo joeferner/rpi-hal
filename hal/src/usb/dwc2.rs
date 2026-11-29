@@ -1195,9 +1195,26 @@ impl Channel<'_> {
         let max_packet_size = endpoint.max_packet_size.max(1) as u32;
         let packet_count = txn.transfer_size.div_ceil(max_packet_size).max(1);
 
+        // A complete-split OUT carries no data: the data went with the
+        // start-split, and the complete-split only asks the hub's
+        // transaction translator how the device answered. Programming the
+        // real size here makes the core send the data again with every
+        // complete-split, so one bulk OUT reaches the device once per
+        // NYET/NAK retry (eight times, at worst) and the transfer then
+        // reports the last NAK. Linux's dwc2 does the same
+        // (`dwc2_hc_start_transfer`: "for CSPLIT OUT Transfer, set the size
+        // to 0 so the core doesn't expect any data written to the FIFO").
+        // `interpret_halt` still reports the whole packet as sent: with
+        // nothing programmed, nothing is left over.
+        let transfer_size = if complete_split && !txn.direction_in {
+            0
+        } else {
+            txn.transfer_size
+        };
+
         unsafe {
             ch.hctsiz().write(|w| {
-                w.xfrsiz().bits(txn.transfer_size);
+                w.xfrsiz().bits(transfer_size);
                 w.pktcnt().bits(packet_count as u16);
                 w.dpid().bits(txn.pid.bits())
             });

@@ -16,6 +16,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   response. Every firmware buffer is now 64-byte aligned, and so occupies
   whole cache lines. Seen as `Sd::init` / `Sdhost::init` failing with
   `PowerOnFailed` on some boots and builds and not others.
+- **A split OUT transfer no longer re-sends its data with every
+  complete-split.** The complete-split of an OUT (to a full/low-speed device
+  behind a high-speed hub) was programmed with the transfer's real size, so
+  the core sent the data again each time; a bulk OUT reached the device once
+  per NYET/NAK retry, up to eight times, and then reported `Nak`. The
+  complete-split is now programmed with a size of 0, as Linux's dwc2 does.
+  Seen as a PL2303 USB-serial adapter putting each command on the wire many
+  times; control SETUPs were affected the same way but are idempotent.
 
 ## [0.11.0] - 2026-11-02
 
