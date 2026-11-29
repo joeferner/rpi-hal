@@ -110,6 +110,8 @@ pub mod lan7800;
 /// The on-board LAN9514 USB-Ethernet controller — see
 /// [`lan9514::Lan9514`].
 pub mod lan9514;
+/// The Prolific PL2303 USB-to-serial adapter — see [`pl2303::Pl2303`].
+pub mod pl2303;
 
 use core::ops::ControlFlow;
 
