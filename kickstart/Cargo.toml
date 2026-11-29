@@ -27,7 +27,7 @@ targets = ["aarch64-unknown-none-softfloat"]
 # are not a set to turn all of: they forward to `rpi-hal`'s, where more
 # than one resolves by precedence. Every module is listed, since a
 # feature-gated one is otherwise absent from the published page entirely.
-features = ["console", "entropy", "heap", "config", "storage", "site", "clock", "tz", "sntp", "tls", "https", "notify", "webpki-roots", "web", "auth", "metrics", "ota", "mdns", "mqtt", "splash", "ethernet", "wifi", "bcm2837"]
+features = ["console", "entropy", "heap", "config", "storage", "site", "clock", "tz", "sntp", "tls", "https", "notify", "webpki-roots", "web", "auth", "metrics", "ota", "mdns", "mqtt", "syslog", "splash", "ethernet", "wifi", "bcm2837"]
 
 [dependencies]
 # API only. The single implementation comes from `rpi-hal`'s `rt` feature,
@@ -675,6 +675,20 @@ mqtt = [
     "embassy-net/proto-ipv4",
     "dep:embassy-time",
     "console",
+]
+
+# The console sent over UDP syslog as well (src/syslog.rs): RFC 5424, one
+# line per datagram, from boot, through a queue `logln!` copies into and
+# never waits on. Uses `clock` for timestamps and `entropy` for the boot ID
+# when they are on, and needs neither. With `config`,
+# `config::SyslogSettings` is the `[syslog]` table.
+syslog = [
+    "console",
+    "dep:embassy-net",
+    "embassy-net/udp",
+    "embassy-net/dns",
+    "embassy-net/proto-ipv4",
+    "dep:embassy-time",
 ]
 
 # USB Ethernet as a `net` interface: a LAN9514 on a Pi 2B/3B, a LAN7800

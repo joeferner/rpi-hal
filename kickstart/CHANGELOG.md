@@ -8,6 +8,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`syslog`**: the console sent over UDP syslog as well, RFC 5424, one
+  line per datagram. The console hands every line to a 64 KiB queue
+  (`syslog::QUEUE_CAPACITY`) inside the critical section it already holds,
+  so `logln!` never waits on the network and is still safe from an
+  interrupt handler. `syslog::run` sends the queue, from the lines logged
+  at boot onward, each with its uptime and a per-boot sequence number;
+  resolves the collector again every 10 minutes; and keeps lines queued
+  while there is no route. A full queue drops new lines, a rate limit holds
+  a board to 50 lines a second in bursts of 200, and a `syslog: dropped N
+  line(s)` line marks each gap. `syslog::disable` is for a board with no
+  `[syslog]` table, and `syslog::stats` gives the counts. Uses `clock` for
+  timestamps and `entropy` for a boot ID when they are on. With `config`,
+  `config::SyslogSettings` is the `[syslog]` table (`host`, `port`,
+  `level`).
 - **Severity on the console**: `warnln!`, `errln!` and `critln!` log at
   `console::Level::Warning`, `Error` and `Crit`, printed with a `warn: `,
   `error: ` or `crit: ` prefix; `logln!` is `Level::Info` and prints as

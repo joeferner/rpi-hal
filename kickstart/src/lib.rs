@@ -134,6 +134,11 @@ pub mod splash;
 /// for what it costs in RAM and what time the files it writes carry.
 #[cfg(feature = "storage")]
 pub mod storage;
+/// The console sent over UDP syslog as well — see the module's own
+/// documentation for the queue, what goes on the wire, and why its own
+/// trouble stays off it.
+#[cfg(feature = "syslog")]
+pub mod syslog;
 /// TLS client connections with real certificate verification — see the
 /// module's own documentation for the three things a Pi has to supply,
 /// one of them an unaudited crypto provider.

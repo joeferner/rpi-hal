@@ -25,6 +25,7 @@ Every capability is a feature, so a board takes only what it uses. The
 | `clock`, `tz`, `sntp` | The wall clock, local time, and setting it from NTP |
 | `net`, `ethernet`, `wifi`, `mdns` | Getting onto the network, and a name on it |
 | `mqtt` | Home Assistant over MQTT 5, with discovery |
+| `syslog` | The console sent to a syslog collector, such as Loki |
 | `web`, `auth` | A `picoserve` web server, and password login for it |
 | `tls`, `https`, `notify` | TLS 1.3 client connections, HTTPS requests, push and email notifications |
 | `metrics` | Prometheus metrics, including the build's identity |

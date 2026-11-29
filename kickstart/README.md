@@ -41,6 +41,7 @@ named for it.
 | `wifi` | The on-board radio as a `net` interface, through the bring-up the board supplies |
 | `mdns` | An mDNS responder for one name, re-read on every pass so a rename takes effect without a reboot |
 | `mqtt` | A Home Assistant session over MQTT 5: will, retained `online`, discovery re-announced when Home Assistant restarts, keep-alive and reconnect, with the board supplying its entities and messages; and the `[mqtt]` settings table |
+| `syslog` | The console sent over UDP syslog (RFC 5424) as well, from boot, through a queue `logln!` never waits on, with a rate limit and drop notices; and the `[syslog]` settings table |
 | `web` | The `picoserve` socket loop a pool of the board's tasks runs, and the pieces its router is built from; with `site`, `SiteFiles` serves the card's `/WWW` |
 | `auth` | Password login for the web interface: a PBKDF2 verifier, a session table, the session cookie, and `RequireLogin`, a layer over every route that asks the board's whitelist |
 | `metrics` | A writer for Prometheus's text exposition format: escaped labels, and decimals without a float formatter; with `heap` and `storage`, the heap's usage and the card's command counts as ready-made series, and the build's identity (version, commit, dirty, `Cargo.lock` hash) as `<prefix>_build_info` |
