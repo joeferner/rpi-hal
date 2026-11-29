@@ -8,6 +8,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`usb::pl2303`**: a host class driver for the Prolific PL2303
+  USB-to-serial adapter (`067b:2303`; the H and HX/HXD/TA/TB variants, with
+  the HXN refused). `Pl2303::from_device` configures it during enumeration
+  and sets its `LineCoding`; with `async`, `write` and `read` move data over
+  the interrupt-driven bulk transfers. `write` takes an
+  `embedded_hal_async::delay::DelayNs` to back off on when the chip's
+  transmit buffer is full.
 - **`usb::control::class_in`/`class_out`** (and `_async` twins): class
   requests addressed to an interface (`bmRequestType` `0xA1`/`0x21`), the
   transport for CDC-style `SET_LINE_CODING`/`SET_CONTROL_LINE_STATE` that
