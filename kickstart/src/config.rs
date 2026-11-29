@@ -802,6 +802,33 @@ pub mod value {
     /// Longest SSID 802.11 allows, in bytes.
     const SSID_MAX: usize = 32;
 
+    /// A topic prefix such as MQTT discovery's `homeassistant`: printable
+    /// ASCII with no spaces, no `+` or `#` wildcard, and no `/` at either
+    /// end (the topics built on it add their own).
+    pub fn topic_prefix(v: &str) -> Result<&str, Invalid> {
+        const EXPECTED: Invalid = Invalid::expected(
+            "a topic prefix: printable ASCII with no spaces, no `+` or `#`, and no `/` at either end",
+        );
+        let v = word(v).map_err(|_| EXPECTED)?;
+        if v.contains(['+', '#']) || v.starts_with('/') || v.ends_with('/') {
+            return Err(EXPECTED);
+        }
+        Ok(v)
+    }
+
+    /// A name for people to read, such as a device's in Home Assistant:
+    /// 1 to 64 characters, any but control characters.
+    pub fn display_name(v: &str) -> Result<&str, Invalid> {
+        let n = v.chars().count();
+        if (1..=64).contains(&n) && !v.chars().any(char::is_control) {
+            Ok(v)
+        } else {
+            Err(Invalid::expected(
+                "a name of 1 to 64 characters, with no control characters",
+            ))
+        }
+    }
+
     /// A Wi-Fi network name: 1 to 32 bytes, with no control characters.
     ///
     /// 802.11 treats an SSID as opaque bytes, so this is narrower than the
@@ -910,6 +937,75 @@ impl crate::sntp::NtpConfig<'_> {
             retry_interval: self.retry_interval,
             resync_interval: self.resync_interval,
         }
+    }
+}
+
+/// The `[mqtt]` table: the broker Home Assistant reads, and what the
+/// board is called there.
+///
+/// `host` is required, so a table with no host is a missing field at its
+/// line; leaving the whole table out is how a card says it wants no
+/// MQTT.
+///
+/// ```toml
+/// [mqtt]
+/// host = "192.168.68.10"
+/// port = 31884
+/// #discovery_prefix = "homeassistant"
+/// #device_name = "Basement IR receiver"
+/// ```
+#[derive(Debug, Serialize, serde::Deserialize)]
+pub struct MqttSettings {
+    /// The broker: a name DNS can resolve, or an IPv4 address written out.
+    pub host: Spanned<String>,
+    /// Default [`MqttConfig::DEFAULT_PORT`](crate::mqtt::MqttConfig::DEFAULT_PORT).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<Spanned<u16>>,
+    /// Must match Home Assistant's. Default `homeassistant`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discovery_prefix: Option<Spanned<String>>,
+    /// The device's name in Home Assistant. Default: the board's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<Spanned<String>>,
+}
+
+impl MqttSettings {
+    /// A table naming only the broker.
+    pub fn new(host: impl Into<String>) -> Self {
+        MqttSettings {
+            host: unspanned(host.into()),
+            port: None,
+            discovery_prefix: None,
+            device_name: None,
+        }
+    }
+}
+
+#[cfg(feature = "mqtt")]
+impl MqttSettings {
+    /// The semantic half: the host as a [`value::host`], a port that isn't
+    /// 0, a discovery prefix that can start a topic, and a device name that
+    /// is printable and at most 64 characters.
+    ///
+    /// Borrows from the table; [`MqttConfig::leak`](crate::mqtt::MqttConfig::leak)
+    /// makes it last.
+    pub fn check(&self) -> Result<crate::mqtt::MqttConfig<'_>, Problem> {
+        let mut mqtt =
+            crate::mqtt::MqttConfig::new(value::host(self.host.as_ref()).at(&self.host)?);
+        if let Some(port) = &self.port {
+            mqtt.port = match *port.as_ref() {
+                0 => Err(Invalid::expected("a port from 1 to 65535")),
+                port => Ok(port),
+            }
+            .at(port)?;
+        }
+        if let Some(prefix) = &self.discovery_prefix {
+            mqtt.discovery_prefix = value::topic_prefix(prefix.as_ref()).at(prefix)?;
+        }
+        if let Some(name) = &self.device_name {
+            mqtt.device_name = Some(value::display_name(name.as_ref()).at(name)?);
+        }
+        Ok(mqtt)
     }
 }
 
@@ -1494,5 +1590,45 @@ presence_uv = 350000
         assert!(value::degrees(90.1, 90.0).is_err());
         assert!(value::degrees(f64::NAN, 90.0).is_err());
         assert!(value::degrees(f64::INFINITY, 180.0).is_err());
+    }
+
+    #[test]
+    fn topic_prefixes() {
+        assert_eq!(value::topic_prefix("homeassistant"), Ok("homeassistant"));
+        assert_eq!(value::topic_prefix("ha/discovery"), Ok("ha/discovery"));
+        for bad in ["", "/ha", "ha/", "ha/#", "h+a", "home assistant"] {
+            assert!(value::topic_prefix(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn display_names() {
+        assert!(value::display_name("Basement IR receiver").is_ok());
+        assert!(value::display_name("Ünïcode \"quoted\"").is_ok());
+        assert!(value::display_name("").is_err());
+        assert!(value::display_name("tab\there").is_err());
+        assert!(value::display_name(&"x".repeat(65)).is_err());
+    }
+
+    #[cfg(feature = "mqtt")]
+    #[test]
+    fn mqtt_table() {
+        #[derive(serde::Deserialize)]
+        struct File {
+            mqtt: MqttSettings,
+        }
+        let text =
+            b"[mqtt]\nhost = \"broker\"\nport = 31884\ndevice_name = \"Basement IR receiver\"\n";
+        let parsed = parse::<File>(text).unwrap();
+        let mqtt = parsed.settings.mqtt.check().unwrap();
+        assert_eq!(mqtt.host, "broker");
+        assert_eq!(mqtt.port, 31884);
+        assert_eq!(mqtt.discovery_prefix, "homeassistant");
+        assert_eq!(mqtt.device_name, Some("Basement IR receiver"));
+
+        let text = b"[mqtt]\nhost = \"broker\"\nport = 0\n";
+        let parsed = parse::<File>(text).unwrap();
+        let problem = parsed.settings.mqtt.check().unwrap_err();
+        assert_eq!(problem.locate(text).unwrap().line, 3);
     }
 }

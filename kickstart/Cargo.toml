@@ -27,7 +27,7 @@ targets = ["aarch64-unknown-none-softfloat"]
 # are not a set to turn all of: they forward to `rpi-hal`'s, where more
 # than one resolves by precedence. Every module is listed, since a
 # feature-gated one is otherwise absent from the published page entirely.
-features = ["console", "entropy", "heap", "config", "storage", "site", "clock", "tz", "sntp", "tls", "https", "notify", "webpki-roots", "web", "auth", "metrics", "ota", "mdns", "splash", "ethernet", "wifi", "bcm2837"]
+features = ["console", "entropy", "heap", "config", "storage", "site", "clock", "tz", "sntp", "tls", "https", "notify", "webpki-roots", "web", "auth", "metrics", "ota", "mdns", "mqtt", "splash", "ethernet", "wifi", "bcm2837"]
 
 [dependencies]
 # API only. The single implementation comes from `rpi-hal`'s `rt` feature,
@@ -232,6 +232,16 @@ embedded-io-async = { version = "0.7", default-features = false, optional = true
 # The splash encoder's PNG decoder, behind `splash-build`. Host only: it
 # runs in a board's build script, never in a kernel.
 png = { version = "0.18", optional = true }
+# The MQTT 5 client behind `mqtt`, over an `embassy-net` TCP socket. `alloc`
+# for its packet buffers, which this crate's other allocating modules
+# already assume an allocator for.
+rust-mqtt = { version = "0.6", default-features = false, features = [
+    "v5",
+    "alloc",
+], optional = true }
+# `select3`, which the `mqtt` session waits on the network, the board and
+# the keep-alive timer with.
+embassy-futures = { version = "0.1", default-features = false, optional = true }
 
 # Bare-metal only, so that `cargo test` can build this crate for the host:
 # the config parser is pure, and its tests have nowhere else to run. None of
@@ -647,6 +657,25 @@ mdns = [
 # `dhcpv4` here would decide that for it. The ICMP socket is the cheapest
 # one and decides nothing.
 net = ["dep:rpi-hal", "dep:embassy-net", "embassy-net/icmp", "console"]
+
+# A Home Assistant session over MQTT 5 (src/mqtt.rs): connect with a will,
+# retry with backoff, keep-alive pings, a retained `online`, discovery
+# re-announced when Home Assistant restarts, and a `connected()` flag. The
+# board supplies its discovery configs and messages through `mqtt::Board`.
+#
+# Implies `console` for the reason `mdns` does: a connection that keeps
+# failing is explained on the console or nowhere. Needs an allocator, like
+# `config`. With `config`, `config::MqttSettings` is the `[mqtt]` table.
+mqtt = [
+    "dep:rust-mqtt",
+    "dep:embassy-futures",
+    "dep:embassy-net",
+    "embassy-net/tcp",
+    "embassy-net/dns",
+    "embassy-net/proto-ipv4",
+    "dep:embassy-time",
+    "console",
+]
 
 # USB Ethernet as a `net` interface: a LAN9514 on a Pi 2B/3B, a LAN7800
 # on a 3B+ (src/net.rs).
