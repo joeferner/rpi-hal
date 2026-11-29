@@ -6,6 +6,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`usb::control::class_in`/`class_out`** (and `_async` twins): class
+  requests addressed to an interface (`bmRequestType` `0xA1`/`0x21`), the
+  transport for CDC-style `SET_LINE_CODING`/`SET_CONTROL_LINE_STATE` that
+  USB-serial adapters implement.
+
 ### Fixed
 
 - **Mailbox property calls no longer fail at random with
@@ -24,6 +31,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   complete-split is now programmed with a size of 0, as Linux's dwc2 does.
   Seen as a PL2303 USB-serial adapter putting each command on the wire many
   times; control SETUPs were affected the same way but are idempotent.
+- **A control-OUT request with no data no longer sends a zero-length data
+  stage.** `vendor_out` (and its async twin) with empty `data` now go
+  straight from SETUP to STATUS, as USB 2.0 §9.3.5 requires for
+  `wLength = 0`; some devices STALL the zero-length DATA OUT.
 
 ## [0.11.0] - 2026-11-02
 
