@@ -8,6 +8,18 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`mqtt`**: a Home Assistant session over MQTT 5, the one the Epson
+  projector bridge and the IR receiver board each had a copy of.
+  `mqtt::run` connects with a retained `offline` will, publishes a retained
+  `online` and the board's discovery configs, announces again when Home
+  Assistant restarts, pings every half keep-alive, and reconnects with
+  backoff; `mqtt::connected()` reports it. A board implements
+  `mqtt::Board` for its discovery configs, the messages it publishes and
+  the commands it takes. `mqtt::Topics` builds the `<kind>-<mac>` identity
+  and topics, and `Topics::entity` the boilerplate of a discovery config.
+  With `config`, `config::MqttSettings` is the `[mqtt]` table (`host`,
+  `port`, `discovery_prefix`, `device_name`), checked by the new
+  `config::value::topic_prefix` and `config::value::display_name`.
 - **`net::Hardware::other_usb`** hands every device on the USB bus that is
   not the Ethernet chip to the board, during the Ethernet walk. The walk
   owns the address allocator and hub topology a device needs to be brought

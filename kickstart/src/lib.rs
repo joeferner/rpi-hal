@@ -42,6 +42,7 @@
     feature = "config",
     feature = "console-ring",
     feature = "metrics",
+    feature = "mqtt",
     feature = "site",
     feature = "storage",
     feature = "tls",
@@ -98,6 +99,10 @@ pub mod mdns;
 /// value is only ever written escaped.
 #[cfg(feature = "metrics")]
 pub mod metrics;
+/// A Home Assistant session over MQTT 5 — see the module's own
+/// documentation for what the session does and what stays the board's.
+#[cfg(feature = "mqtt")]
+pub mod mqtt;
 /// Getting a board onto the network, whichever way it can — see the
 /// module's own documentation for why "is Ethernet available" is two
 /// questions and both are deadlines.
