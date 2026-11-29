@@ -40,6 +40,7 @@
 #[cfg(any(
     feature = "auth",
     feature = "config",
+    feature = "console-ring",
     feature = "metrics",
     feature = "site",
     feature = "storage",

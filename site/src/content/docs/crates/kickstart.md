@@ -16,6 +16,7 @@ Every capability is a feature, so a board takes only what it uses. The
 | Feature | What it is |
 | --- | --- |
 | `console` | One sink for the whole image, and `logln!` |
+| `console-ring` | The console kept in RAM too, and a `web::console_log` route to read it |
 | `heap` | A TLSF `#[global_allocator]`, sized from what the firmware reports |
 | `entropy` | The SoC's hardware RNG, and the `getrandom` backend over it |
 | `config` | A TOML settings file, with `file:line:column` errors |

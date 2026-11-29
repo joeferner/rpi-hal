@@ -73,6 +73,11 @@
 use core::cell::RefCell;
 use core::fmt::{Arguments, Write};
 
+/// Keeping the console in RAM, to read it back over the network — see the
+/// module's own documentation.
+#[cfg(feature = "console-ring")]
+pub mod ring;
+
 use critical_section::Mutex;
 
 /// The installed console: where lines go, how to read the clock, and what
