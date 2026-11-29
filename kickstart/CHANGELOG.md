@@ -8,6 +8,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Severity on the console**: `warnln!`, `errln!` and `critln!` log at
+  `console::Level::Warning`, `Error` and `Crit`, printed with a `warn: `,
+  `error: ` or `crit: ` prefix; `logln!` is `Level::Info` and prints as
+  before. `Level::severity()` gives the RFC 5424 number.
 - **`mqtt`**: a Home Assistant session over MQTT 5, the one the Epson
   projector bridge and the IR receiver board each had a copy of.
   `mqtt::run` connects with a retained `offline` will, publishes a retained
@@ -34,6 +38,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The console formats each message once**, into a fixed 1 KiB buffer
+  (`console::LINE_CAPACITY`), before writing the stamped line to its sink.
+  Output is byte-for-byte the same, except that a message longer than
+  1 KiB is now cut at a character boundary and ends in `…`.
+  `console::write_line` takes a `Level` first; it is the macros' backing
+  function and not meant to be called directly.
 - **`tls::TlsStream` is generic over its transport.** `TlsStream<'s>`,
   which could only wrap an `embassy-net` `TcpSocket<'s>`, is now
   `TlsStream<S>` over any `S: embedded_io_async::Read + Write`, so TLS can
