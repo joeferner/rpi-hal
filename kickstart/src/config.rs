@@ -1009,6 +1009,90 @@ impl MqttSettings {
     }
 }
 
+/// The `[syslog]` table: where the console is sent over UDP syslog.
+///
+/// `host` is required, so a table with no host is a missing field at its
+/// line; leaving the whole table out is how a card says it wants no
+/// syslog.
+///
+/// ```toml
+/// [syslog]
+/// host = "192.168.68.21"
+/// port = 31514
+/// #level = "info"
+/// ```
+#[derive(Debug, Serialize, serde::Deserialize)]
+pub struct SyslogSettings {
+    /// The collector: a name DNS can resolve, or an IPv4 address written
+    /// out.
+    pub host: Spanned<String>,
+    /// Default [`SyslogConfig::DEFAULT_PORT`](crate::syslog::SyslogConfig::DEFAULT_PORT).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<Spanned<u16>>,
+    /// The least serious lines sent: `crit`, `error`, `warning` or
+    /// `info`. Default `info`, which is everything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<Spanned<String>>,
+}
+
+impl SyslogSettings {
+    /// A table naming only the collector.
+    pub fn new(host: impl Into<String>) -> Self {
+        SyslogSettings {
+            host: unspanned(host.into()),
+            port: None,
+            level: None,
+        }
+    }
+}
+
+#[cfg(feature = "syslog")]
+impl SyslogSettings {
+    /// The semantic half: the host as a [`value::host`], a port that isn't
+    /// 0, and a level syslog names (`err` and `warn` are taken too).
+    ///
+    /// Borrows from the table; [`SyslogConfig::leak`](crate::syslog::SyslogConfig::leak)
+    /// makes it last.
+    pub fn check(&self) -> Result<crate::syslog::SyslogConfig<'_>, Problem> {
+        use crate::console::Level;
+        let mut syslog =
+            crate::syslog::SyslogConfig::new(value::host(self.host.as_ref()).at(&self.host)?);
+        if let Some(port) = &self.port {
+            syslog.port = match *port.as_ref() {
+                0 => Err(Invalid::expected("a port from 1 to 65535")),
+                port => Ok(port),
+            }
+            .at(port)?;
+        }
+        if let Some(level) = &self.level {
+            syslog.level = match level.as_ref().as_str() {
+                "crit" => Ok(Level::Crit),
+                "error" | "err" => Ok(Level::Error),
+                "warning" | "warn" => Ok(Level::Warning),
+                "info" => Ok(Level::Info),
+                _ => Err(Invalid::expected("crit, error, warning or info")),
+            }
+            .at(level)?;
+        }
+        Ok(syslog)
+    }
+}
+
+// Here rather than in `syslog`, which needs no allocator without this.
+#[cfg(feature = "syslog")]
+impl crate::syslog::SyslogConfig<'_> {
+    /// This configuration, with the host copied somewhere that lasts as
+    /// long as the program, which is how long [`crate::syslog::run`] holds
+    /// it. Leaks the name: a few bytes, once, at boot.
+    pub fn leak(&self) -> crate::syslog::SyslogConfig<'static> {
+        crate::syslog::SyslogConfig {
+            host: String::from(self.host).leak(),
+            port: self.port,
+            level: self.level,
+        }
+    }
+}
+
 /// The `[wifi]` table: the network to join, and what to authenticate
 /// with.
 ///

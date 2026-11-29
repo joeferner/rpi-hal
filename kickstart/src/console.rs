@@ -261,7 +261,8 @@ struct Console {
 
 impl Console {
     /// Formats one message and writes the stamped line to the sink.
-    fn emit(&mut self, level: Level, args: Arguments) {
+    /// Returns the line's uptime stamp, in microseconds.
+    fn emit(&mut self, level: Level, args: Arguments) -> u64 {
         let elapsed = (self.uptime)().saturating_sub(self.origin);
         let seconds = elapsed / 1_000_000;
         let milliseconds = elapsed % 1_000_000 / 1_000;
@@ -283,6 +284,7 @@ impl Console {
         // emulator on a serial port, which does not translate the line
         // ending for us.
         let _ = self.sink.write_str("\r\n");
+        elapsed
     }
 }
 
@@ -334,12 +336,44 @@ pub fn init(sink: &'static mut (dyn Write + Send), uptime: fn() -> u64) {
 /// line attributes one module's message to another module's clock
 /// reading. The line buffer is shared for the same reason, and is safe to
 /// share only because of it.
+///
+/// With `syslog`, the finished line is also handed to the syslog queue,
+/// still inside that critical section.
 pub fn write_line(level: Level, args: Arguments) {
+    write(level, args, true);
+}
+
+/// [`write_line`], but never into the syslog queue: for what `syslog`
+/// logs about its own trouble.
+#[cfg(feature = "syslog")]
+pub(crate) fn write_line_unsent(level: Level, args: Arguments) {
+    write(level, args, false);
+}
+
+fn write(level: Level, args: Arguments, send: bool) {
     critical_section::with(|cs| {
         if let Some(console) = CONSOLE.borrow_ref_mut(cs).as_mut() {
-            console.emit(level, args);
+            let up_us = console.emit(level, args);
+            #[cfg(feature = "syslog")]
+            if send {
+                crate::syslog::record(cs, up_us, level, console.line.as_str());
+            }
+            #[cfg(not(feature = "syslog"))]
+            let _ = (up_us, send);
         }
     });
+}
+
+/// The console's uptime now, in microseconds, on the same clock its
+/// stamps use. `None` before [`init`].
+#[cfg(all(feature = "syslog", feature = "clock"))]
+pub(crate) fn uptime_micros() -> Option<u64> {
+    critical_section::with(|cs| {
+        CONSOLE
+            .borrow_ref(cs)
+            .as_ref()
+            .map(|c| (c.uptime)().saturating_sub(c.origin))
+    })
 }
 
 /// Logs a line to the console at [`Level::Info`], stamped with the uptime
