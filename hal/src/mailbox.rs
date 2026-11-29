@@ -110,6 +110,14 @@ const MAX_VALUE_WORDS: usize = 4;
 /// the 1-word end tag.
 const BUFFER_WORDS: usize = 2 + 3 + MAX_VALUE_WORDS + 1;
 
+// CACHE_LINE_ALIGN: every buffer handed to the firmware is `align(64)`, the
+// largest cache line of any core this crate runs on (32 on the ARM1176, 64
+// elsewhere), so it never shares a line with anything the CPU writes while
+// the firmware is answering. With only the 16-byte alignment the mailbox
+// message format needs, a 40-byte buffer on the stack shared its first and
+// last lines with neighbouring locals, and property calls failed at random
+// depending on where the stack happened to put it.
+
 /// Set on the message header's/tag's response code once the firmware
 /// has actually answered — the low 31 bits then carry (message
 /// header) nothing meaningful, or (tag) the real response length in
@@ -1006,7 +1014,14 @@ impl Mailbox {
         // 16-byte aligned for the same reason as `property_call`'s
         // buffer: the low 4 bits of its address double as the mailbox
         // channel number.
-        #[repr(C, align(16))]
+        // 64-byte aligned, which also makes the struct a whole number of
+        // cache lines: the firmware writes its response straight to RAM,
+        // and a line this buffer shared with other stack data could be
+        // dirtied by a write to that data while the call is in flight,
+        // then evicted after the response landed, putting the request's
+        // stale bytes back over it (seen as an intermittent
+        // `RequestFailed`). See `CACHE_LINE_ALIGN` below.
+        #[repr(C, align(64))]
         struct Buffer {
             words: [u32; WORDS],
         }
@@ -1391,7 +1406,14 @@ impl Mailbox {
         // 16-byte aligned for the same reason as `property_call`'s
         // buffer: the low 4 bits of its address double as the mailbox
         // channel number.
-        #[repr(C, align(16))]
+        // 64-byte aligned, which also makes the struct a whole number of
+        // cache lines: the firmware writes its response straight to RAM,
+        // and a line this buffer shared with other stack data could be
+        // dirtied by a write to that data while the call is in flight,
+        // then evicted after the response landed, putting the request's
+        // stale bytes back over it (seen as an intermittent
+        // `RequestFailed`). See `CACHE_LINE_ALIGN` below.
+        #[repr(C, align(64))]
         struct Buffer {
             words: [u32; WORDS],
         }
@@ -1608,7 +1630,14 @@ impl Mailbox {
         // double as the mailbox channel number in the message word,
         // so a misaligned buffer would silently corrupt its own
         // address.
-        #[repr(C, align(16))]
+        // 64-byte aligned, which also makes the struct a whole number of
+        // cache lines: the firmware writes its response straight to RAM,
+        // and a line this buffer shared with other stack data could be
+        // dirtied by a write to that data while the call is in flight,
+        // then evicted after the response landed, putting the request's
+        // stale bytes back over it (seen as an intermittent
+        // `RequestFailed`). See `CACHE_LINE_ALIGN` below.
+        #[repr(C, align(64))]
         struct Buffer {
             words: [u32; BUFFER_WORDS],
         }
