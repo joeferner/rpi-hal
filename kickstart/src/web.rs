@@ -219,6 +219,24 @@ impl Content for StaticFile<'_> {
     }
 }
 
+/// A handler serving the kept console as plain text — see
+/// [`console::ring`](crate::console::ring).
+///
+/// ```ignore
+/// let app = Router::from_service(web::SiteFiles(site))
+///     .route("/api/v1/log", get(web::console_log));
+/// ```
+///
+/// The ring is up to 16 KiB, so a [`ServeConfig::tcp_tx_buffer`] of at
+/// least that sends it whole.
+#[cfg(feature = "console-ring")]
+pub async fn console_log() -> TextBody {
+    TextBody {
+        body: crate::console::ring::contents(),
+        content_type: "text/plain; charset=utf-8",
+    }
+}
+
 #[cfg(feature = "site")]
 pub use site_files::SiteFiles;
 

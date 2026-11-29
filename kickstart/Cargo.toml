@@ -333,6 +333,8 @@ default = []
 # never logs should not have to supply one.
 console = ["dep:critical-section"]
 
+console-ring = ["console"]
+
 # Hardware entropy and the `getrandom` backend (src/entropy.rs).
 #
 # Unlike `console`, this one needs a chip: it reaches `rpi_hal::rng`,

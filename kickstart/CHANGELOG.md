@@ -15,6 +15,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Ethernet chip, so this is the only way a board running on Ethernet can
   also use a USB device such as a serial adapter. With it set, the walk
   visits every port instead of stopping at the chip.
+- **`console-ring`**: `console::ring::Tee` wraps any console sink and also
+  keeps the last 16 KiB written in RAM; `console::ring::contents()` reads it
+  back. With `web`, `web::console_log` is a handler serving it as plain
+  text. A board with nothing on its UART can show its boot log over HTTP.
 
 ### Changed
 

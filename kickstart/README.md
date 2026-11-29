@@ -23,6 +23,7 @@ named for it.
 | Feature | What it is |
 | --- | --- |
 | `console` | One sink for the whole image, and `logln!` |
+| `console-ring` | The console kept in RAM too, and a `web::console_log` route to read it |
 | `entropy` | The SoC's hardware RNG, and the `getrandom` backend over it |
 | `heap` | A TLSF `#[global_allocator]`, sized from what the firmware reports |
 | `config` | A TOML settings file into the board's own schema, with `file:line:column` errors and the checks TOML cannot make |
