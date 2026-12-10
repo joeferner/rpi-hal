@@ -76,6 +76,7 @@ fn run(sd: Sd, timer: &Timer, uart: &mut Uart) -> Result<(), embedded_sdmmc::Err
                 ""
             }
         );
+        core::ops::ControlFlow::Continue(())
     })?;
 
     match root.open_file_in_dir("config.txt", Mode::ReadOnly) {

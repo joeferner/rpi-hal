@@ -69,6 +69,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   any more; `https`, which does, now enables `embassy-net/tcp` itself. A
   board using `tls` over an `embassy-net` socket already depends on
   `embassy-net` to make one.
+- **`picoserve` 0.19 → 0.21 and `heapless` 0.8 → 0.9.** A board using
+  `web` or `auth` must move its own `picoserve` to 0.21 so its routes and
+  kickstart's are the same crate. `auth::decoded_path` now returns a
+  `heapless` 0.9 `String`.
 
 ## [0.5.0] - 2026-11-02
 

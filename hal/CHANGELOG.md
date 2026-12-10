@@ -20,6 +20,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   transport for CDC-style `SET_LINE_CODING`/`SET_CONTROL_LINE_STATE` that
   USB-serial adapters implement.
 
+### Changed
+
+- **`embedded-sdmmc` 0.9 → 0.10.** `sd::SdCard` now implements 0.10's
+  `BlockDevice`, so a consumer of the `embedded-sdmmc` feature must move
+  its own `embedded-sdmmc` to 0.10 as well. `SdCardError` now implements
+  `Display` and `core::error::Error`, which 0.10 requires of a block
+  device's error type.
+
 ### Fixed
 
 - **Mailbox property calls no longer fail at random with

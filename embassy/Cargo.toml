@@ -138,11 +138,10 @@ embassy-sync = { version = "0.8.0", default-features = false }
 # writer — `core::fmt::Write` on `Uart` is the blocking path, which is
 # exactly what those examples exist to avoid.
 #
-# Pinned to 0.8 to match picoserve, which implements its `Content` trait
-# for *its* `heapless::String`. With 0.9 here the two are unrelated types
-# and a handler returning one fails to satisfy the trait, with an error
-# that names neither version.
-heapless = { version = "0.8.0", default-features = false }
+# 0.9, the major embassy-net uses. picoserve implements its `Content`
+# trait for both the 0.8 and the 0.9 `heapless::String`, so a handler can
+# return this one directly.
+heapless = { version = "0.9.0", default-features = false }
 # The TCP/IP stack, for the example that exercises rpi-hal's
 # `embassy-net-driver` adapter. Which protocols and sockets a stack needs
 # is application policy, so the features are chosen here rather than by
@@ -158,13 +157,13 @@ embassy-net = { version = "0.9.1", default-features = false, features = [
 # pages off the board. Its `embassy` feature is what pulls in the
 # embassy-net/embassy-time integration; it already wants the same versions
 # used above, so nothing is duplicated in the graph.
-picoserve = { version = "0.19.0", default-features = false, features = [
+picoserve = { version = "0.21.0", default-features = false, features = [
     "embassy",
 ] }
 # The FAT layer the Wi-Fi example reads its firmware through, paired with
 # the `BlockDevice` adapter rpi-hal's feature of the same name supplies.
 # The version has to match what that adapter implements the trait for.
-embedded-sdmmc = { version = "0.9.0", default-features = false }
+embedded-sdmmc = { version = "0.10.0", default-features = false }
 
 [features]
 # The chip, forwarded to rpi-hal's feature of the same name, and a default

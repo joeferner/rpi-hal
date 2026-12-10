@@ -115,7 +115,7 @@ embedded-io-async = { version = "0.7.0", default-features = false, optional = tr
 # (see [features]). Off by default: a consumer pulls one in only if they
 # want the corresponding adapter, and the underlying drivers work without
 # either.
-embedded-sdmmc = { version = "0.9.0", default-features = false, optional = true }
+embedded-sdmmc = { version = "0.10.0", default-features = false, optional = true }
 # The other FAT layer, and the newer of the two. No features selected here:
 # `mbr` and `bridge` are the consumer's to choose, and the adapter this
 # crate provides needs neither. Note that this one uses `alloc`, so a binary
