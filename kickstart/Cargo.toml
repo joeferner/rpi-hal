@@ -125,14 +125,15 @@ embassy-time = { version = "0.5.1", default-features = false, optional = true }
 # is useful on a board that has no `heap` feature, and a responder that
 # allocated per packet would be the one module here forcing one.
 #
-# 0.8 rather than 0.9 to match `picoserve`, which implements its
-# `Content` trait for *its* `heapless::String`. With two majors in one
-# graph those are unrelated types, and the error names neither version.
-heapless = { version = "0.8", default-features = false, optional = true }
+# 0.9, the major `embassy-net` uses. `picoserve` implements its `Content`
+# trait for both the 0.8 and the 0.9 `heapless::String`, so either works
+# with it; it still pulls 0.8 in for itself, so pinning to 0.8 here would
+# not have kept the second copy out of the graph.
+heapless = { version = "0.9", default-features = false, optional = true }
 # The HTTP server behind `web`. `embassy` for its `embassy-net` socket loop
 # and `embassy-time` timeouts; not `json`, which is the board's to take
-# for its own API routes. 0.19 is what both boards this came from run.
-picoserve = { version = "0.19", default-features = false, features = [
+# for its own API routes.
+picoserve = { version = "0.21", default-features = false, features = [
     "embassy",
 ], optional = true }
 # The bundle format, the install, and the timing around it, behind `ota`

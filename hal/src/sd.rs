@@ -2325,6 +2325,25 @@ impl From<Error> for SdCardError {
 }
 
 #[cfg(feature = "embedded-sdmmc")]
+impl core::fmt::Display for SdCardError {
+    /// Describes the failure. A driver [`Error`] is printed through its
+    /// `Debug`: its variants carry raw register values, which read better
+    /// as the derived field listing than as prose.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            SdCardError::Sd(e) => write!(f, "SD driver error: {e:?}"),
+            SdCardError::Unsupported => f.write_str("SD card capacity query is not supported"),
+        }
+    }
+}
+
+/// `embedded-sdmmc` requires its `BlockDevice::Error` to be a
+/// [`core::error::Error`]. No `source`: the driver's own [`Error`] isn't
+/// one, so the detail travels in [`Display`](core::fmt::Display) instead.
+#[cfg(feature = "embedded-sdmmc")]
+impl core::error::Error for SdCardError {}
+
+#[cfg(feature = "embedded-sdmmc")]
 impl embedded_sdmmc::BlockDevice for SdCard<'_> {
     type Error = SdCardError;
 
