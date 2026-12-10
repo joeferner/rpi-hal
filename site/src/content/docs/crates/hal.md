@@ -22,7 +22,7 @@ None of the chip features is a default; an application names exactly one.
 
 ```toml
 [dependencies]
-rpi-hal = { version = "0.11", features = ["bcm2837"] }
+rpi-hal = { version = "0.12", features = ["bcm2837"] }
 ```
 
 - **API reference:** [docs.rs/rpi-hal](https://docs.rs/rpi-hal)
