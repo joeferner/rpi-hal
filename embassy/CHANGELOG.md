@@ -4,6 +4,15 @@ Notable changes to `rpi-hal-embassy`, in the format of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This crate
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-10
+
+### Changed
+
+- **`rpi-hal` 0.11 → 0.12.** Breaking only in that a consumer's own
+  `rpi-hal` must move to 0.12 as well, as with every `rpi-hal` minor.
+  Nothing in this crate's API changed. The examples now use
+  `embedded-sdmmc` 0.10, `picoserve` 0.21 and `heapless` 0.9.
+
 ## [0.11.0] - 2026-11-02
 
 ### Changed
@@ -430,6 +439,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   blink, button, `Instant`/`Duration`, async UART echo, an
   `embassy-net` TCP echo server, and a `picoserve` HTTP server.
 
+[0.12.0]: https://github.com/joeferner/rpi-hal/releases/tag/embassy-v0.12.0
 [0.11.0]: https://github.com/joeferner/rpi-hal/releases/tag/embassy-v0.11.0
 [0.10.0]: https://github.com/joeferner/rpi-hal/releases/tag/embassy-v0.10.0
 [0.9.1]: https://github.com/joeferner/rpi-hal/releases/tag/embassy-v0.9.1

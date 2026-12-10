@@ -4,7 +4,7 @@ Notable changes to `rpi-kickstart`, in the format of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This crate
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-10
 
 ### Added
 
@@ -73,6 +73,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `web` or `auth` must move its own `picoserve` to 0.21 so its routes and
   kickstart's are the same crate. `auth::decoded_path` now returns a
   `heapless` 0.9 `String`.
+- **`rpi-hal` 0.11 → 0.12 and `rpi-hal-embassy` 0.11 → 0.12.** A
+  consumer's own `rpi-hal` and `rpi-hal-embassy` must move with them,
+  since their types cross this crate's API.
 
 ## [0.5.0] - 2026-11-02
 
@@ -591,6 +594,7 @@ The first release.
   addresses. A count that keeps rising is the difference between a board
   that booted and a board that booted and then faulted.
 
+[0.6.0]: https://github.com/joeferner/rpi-hal/releases/tag/kickstart-v0.6.0
 [0.5.0]: https://github.com/joeferner/rpi-hal/releases/tag/kickstart-v0.5.0
 [0.4.0]: https://github.com/joeferner/rpi-hal/releases/tag/kickstart-v0.4.0
 [0.3.0]: https://github.com/joeferner/rpi-hal/releases/tag/kickstart-v0.3.0
