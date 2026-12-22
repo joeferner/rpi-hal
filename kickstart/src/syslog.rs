@@ -122,7 +122,7 @@ pub struct SyslogConfig<'a> {
     /// Its UDP port. Default [`DEFAULT_PORT`](Self::DEFAULT_PORT).
     pub port: u16,
     /// Lines less serious than this are not sent. Default
-    /// [`Level::Info`], which is everything.
+    /// [`Level::Info`], which is everything but [`Level::Debug`].
     pub level: Level,
 }
 
@@ -130,7 +130,8 @@ impl<'a> SyslogConfig<'a> {
     /// Syslog's well-known port.
     pub const DEFAULT_PORT: u16 = 514;
 
-    /// `host` on the default port, sending everything.
+    /// `host` on the default port, sending everything but
+    /// [`Level::Debug`].
     pub const fn new(host: &'a str) -> Self {
         SyslogConfig {
             host,
@@ -330,6 +331,7 @@ fn level_from_severity(severity: u8) -> Level {
         2 => Level::Crit,
         3 => Level::Error,
         4 => Level::Warning,
+        7 => Level::Debug,
         _ => Level::Info,
     }
 }
@@ -698,7 +700,9 @@ mod tests {
             (Level::Error, "<131>"),
             (Level::Warning, "<132>"),
             (Level::Info, "<134>"),
+            (Level::Debug, "<135>"),
         ] {
+            assert_eq!(level_from_severity(level.severity()), level);
             let f = Fields {
                 severity: level.severity(),
                 ..fields("x")

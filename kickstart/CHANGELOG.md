@@ -4,6 +4,15 @@ Notable changes to `rpi-kickstart`, in the format of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This crate
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`console::Level::Debug` and `debugln!`**, printed with a `debug: `
+  prefix. Syslog leaves these lines out by default; `level = "debug"` in
+  the `[syslog]` table sends them. Breaking for a `match` on `Level` with no
+  wildcard arm.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
