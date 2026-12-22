@@ -93,12 +93,16 @@
 //! # Severity
 //!
 //! [`logln!`](crate::logln) is [`Level::Info`](crate::console::Level::Info);
-//! [`warnln!`](crate::warnln), [`errln!`](crate::errln) and
-//! [`critln!`](crate::critln) are the other three. On the console the
-//! severity is a prefix on the message (`warn: `, `error: `, `crit: `);
-//! an `info` line has none, so it prints exactly as it always has. A
-//! destination with a field of its own for severity (syslog's `PRI`) puts
-//! it there instead of the prefix.
+//! [`debugln!`](crate::debugln), [`warnln!`](crate::warnln),
+//! [`errln!`](crate::errln) and [`critln!`](crate::critln) are the other
+//! four. On the console the severity is a prefix on the message
+//! (`debug: `, `warn: `, `error: `, `crit: `); an `info` line has none, so
+//! it prints exactly as it always has. A destination with a field of its
+//! own for severity (syslog's `PRI`) puts it there instead of the prefix.
+//!
+//! The console prints every level. Syslog is the destination that filters,
+//! and by default it leaves [`Level::Debug`](crate::console::Level::Debug)
+//! out.
 
 use core::cell::RefCell;
 use core::fmt::{self, Arguments, Write};
@@ -123,7 +127,7 @@ const ELLIPSIS: &str = "…";
 
 /// How serious a line is.
 ///
-/// The four syslog severities a board has a use for, ordered as syslog
+/// The five syslog severities a board has a use for, ordered as syslog
 /// numbers them: more serious compares less, so `level <= Level::Warning`
 /// reads as "warning or worse".
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -137,16 +141,20 @@ pub enum Level {
     Warning,
     /// Everything else. [`logln!`](crate::logln)'s level.
     Info,
+    /// Detail only worth reading when looking for a problem: a running
+    /// count, say. Syslog does not send it unless asked to.
+    Debug,
 }
 
 impl Level {
-    /// The RFC 5424 severity number: 2, 3, 4 or 6.
+    /// The RFC 5424 severity number: 2, 3, 4, 6 or 7.
     pub const fn severity(self) -> u8 {
         match self {
             Level::Crit => 2,
             Level::Error => 3,
             Level::Warning => 4,
             Level::Info => 6,
+            Level::Debug => 7,
         }
     }
 
@@ -158,6 +166,7 @@ impl Level {
             Level::Error => "error: ",
             Level::Warning => "warn: ",
             Level::Info => "",
+            Level::Debug => "debug: ",
         }
     }
 }
@@ -393,6 +402,23 @@ macro_rules! logln {
     };
 }
 
+/// [`logln!`] at [`Level::Debug`]: printed with a `debug: ` prefix.
+///
+/// Syslog leaves these lines out unless its level is set to `debug`. The
+/// console still prints them, at the same cost as any other line.
+///
+/// ```ignore
+/// debugln!("capture: {ignored} fragments below the noise floor");
+/// ```
+///
+/// [`Level::Debug`]: crate::console::Level::Debug
+#[macro_export]
+macro_rules! debugln {
+    ($($arg:tt)*) => {
+        $crate::console::write_line($crate::console::Level::Debug, format_args!($($arg)*))
+    };
+}
+
 /// [`logln!`] at [`Level::Warning`]: printed with a `warn: ` prefix.
 ///
 /// ```ignore
@@ -490,9 +516,11 @@ mod tests {
         console.emit(Level::Warning, format_args!("a"));
         console.emit(Level::Error, format_args!("b"));
         console.emit(Level::Crit, format_args!("c"));
+        console.emit(Level::Debug, format_args!("d"));
         assert_eq!(
             text(),
-            "[   12.345] warn: a\r\n[   12.345] error: b\r\n[   12.345] crit: c\r\n"
+            "[   12.345] warn: a\r\n[   12.345] error: b\r\n[   12.345] crit: c\r\n\
+             [   12.345] debug: d\r\n"
         );
     }
 
@@ -502,7 +530,9 @@ mod tests {
         assert_eq!(Level::Error.severity(), 3);
         assert_eq!(Level::Warning.severity(), 4);
         assert_eq!(Level::Info.severity(), 6);
+        assert_eq!(Level::Debug.severity(), 7);
         assert!(Level::Crit < Level::Warning && Level::Warning < Level::Info);
+        assert!(Level::Info < Level::Debug);
     }
 
     #[test]

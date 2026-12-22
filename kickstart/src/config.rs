@@ -1029,8 +1029,8 @@ pub struct SyslogSettings {
     /// Default [`SyslogConfig::DEFAULT_PORT`](crate::syslog::SyslogConfig::DEFAULT_PORT).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub port: Option<Spanned<u16>>,
-    /// The least serious lines sent: `crit`, `error`, `warning` or
-    /// `info`. Default `info`, which is everything.
+    /// The least serious lines sent: `crit`, `error`, `warning`, `info` or
+    /// `debug`. Default `info`, which is everything but `debug`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub level: Option<Spanned<String>>,
 }
@@ -1070,7 +1070,8 @@ impl SyslogSettings {
                 "error" | "err" => Ok(Level::Error),
                 "warning" | "warn" => Ok(Level::Warning),
                 "info" => Ok(Level::Info),
-                _ => Err(Invalid::expected("crit, error, warning or info")),
+                "debug" => Ok(Level::Debug),
+                _ => Err(Invalid::expected("crit, error, warning, info or debug")),
             }
             .at(level)?;
         }
